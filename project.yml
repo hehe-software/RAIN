@@ -1,0 +1,302 @@
+name: RainMac
+options:
+  bundleIdPrefix: hehe.software
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    # Initial scope is Apple Silicon. Universal builds need an Intel FFI slice first.
+    ARCHS: arm64
+    SDKROOT: macosx
+    # Set your own team in Xcode or with DEVELOPMENT_TEAM=<Team ID> on the command line.
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    exactVersion: 7.11.0
+  Raindrop:
+    path: Packages/Raindrop
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    exactVersion: 0.9.20
+  # Direct-download updater; linked only by the RainMacDirect target.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
+targets:
+  RainMac: &rainMac
+    type: application
+    platform: macOS
+    sources:
+      - path: RainMac
+        excludes:
+          - RainMac.entitlements
+          - RainMacDebug.entitlements
+          - RainMacDev.entitlements
+          - RainMacProvider.entitlements
+          - RainMacProviderDebug.entitlements
+          - RainMacDirect.entitlements
+          - RainMacDirectDebug.entitlements
+          - Info.plist
+          - Info-Direct.plist
+          - Browser/BundleLayout/**
+      - path: RainMac/Browser/BundleLayout/Browser
+        type: folder
+        buildPhase: resources
+    settings: &rainMacSettings
+      base: &rainMacBase
+        # hehe.software.rain is the released Rain (its data container). A dev
+        # Release launch from DerivedData passes RAIN_APP_BUNDLE_ID=hehe.software.rain.mac.debug
+        # on the RainMac scheme so it never opens or migrates that profile.
+        RAIN_APP_BUNDLE_ID: hehe.software.rain
+        PRODUCT_BUNDLE_IDENTIFIER: $(RAIN_APP_BUNDLE_ID)
+        PRODUCT_NAME: Rain
+        PRODUCT_MODULE_NAME: RainMac
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: RainMac/Info.plist
+        # Two looks, keyed on the bundle ID. The daily ID is Rain with
+        # the Sun Shower icon. Every other ID (the Debug test host, dev Release launches and
+        # Rain Dev, hehe.software.rain.dev) is "Rain Dev" with the Storm icon.
+        # Entitlements are keyed on the bundle ID too (as a setting name, so "." and "-" both
+        # read as "_"; the scripts pass fixed IDs). Only the daily ID gets the
+        # keychain group the daily Rain shares with iOS (RainMac.entitlements). Rain Dev gets
+        # a group of its own, hehe.software.rain.dev, and nothing else (RainMacDev.entitlements,
+        # mac-agent-bridge D37). The test host and dev Release launches get no group
+        # (RainMacDebug.entitlements). So none of them can read or change the daily passwords
+        # or agent switch. RainMacWithProvider and RainMacDirect set their own entitlements
+        # and keep the daily group in Debug, because AutoFill needs it. The forms group (the
+        # session-state key, mac-session-state-at-rest D1) is in the three shipping files and
+        # no Debug one. PRODUCT_NAME stays
+        # Rain: the test host path and the scripts expect Rain.app.
+        RAIN_LOOK: "$(RAIN_LOOK_$(PRODUCT_BUNDLE_IDENTIFIER:identifier):default=DEV)"
+        RAIN_LOOK_hehe_software_rain: STABLE
+        RAIN_APP_NAME: $(RAIN_APP_NAME_$(RAIN_LOOK))
+        RAIN_APP_NAME_STABLE: Rain
+        RAIN_APP_NAME_DEV: Rain Dev
+        ASSETCATALOG_COMPILER_APPICON_NAME: $(RAIN_APP_ICON_$(RAIN_LOOK))
+        RAIN_APP_ICON_STABLE: AppIcon
+        RAIN_APP_ICON_DEV: AppIconDev
+        CODE_SIGN_ENTITLEMENTS: "$(RAIN_ENTITLEMENTS_$(PRODUCT_BUNDLE_IDENTIFIER:identifier):default=RainMac/RainMacDebug.entitlements)"
+        RAIN_ENTITLEMENTS_hehe_software_rain: RainMac/RainMac.entitlements
+        RAIN_ENTITLEMENTS_hehe_software_rain_dev: RainMac/RainMacDev.entitlements
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_USER_SELECTED_FILES: readwrite
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: hehe.software.rain.mac.debug
+          # Loopback fixture servers in unit tests bind inside the test host.
+          # The daily Release keeps RainMac.entitlements, which has no network.server; Rain Dev
+          # and dev Release launches carry the Debug set, network.server included.
+          CODE_SIGN_ENTITLEMENTS: RainMac/RainMacDebug.entitlements
+    dependencies: &rainMacDependencies
+      - package: GRDB
+        product: GRDB
+      - package: Raindrop
+        product: RaindropImport
+      - package: Raindrop
+        product: RaindropModels
+      - package: Raindrop
+        product: RaindropDarkMode
+      - package: ZIPFoundation
+        product: ZIPFoundation
+      - sdk: AVFoundation.framework
+      - framework: native/AdblockFFI.xcframework
+        embed: false
+        link: true
+  # The shipping app is RainMacWithProvider in Release: it embeds the AutoFill
+  # credential provider and is named Rain. RainMac (no extension) stays the Debug
+  # test host, so the ~80 worktree builds never register providers with pluginkit.
+  # A target variant is used because an Xcode build setting cannot conditionally
+  # add a target dependency/embed phase. The Debug product keeps a distinct name so
+  # implicit test-host dependencies never pull this variant into RainMac builds;
+  # all three products are Rain.app in Release, so use a separate -derivedDataPath
+  # per channel; never build different Release variants into the same DerivedData.
+  RainMacWithProvider:
+    <<: *rainMac
+    settings:
+      <<: *rainMacSettings
+      base:
+        <<: *rainMacBase
+        PRODUCT_NAME: RainWithProvider
+        PRODUCT_MODULE_NAME: RainMacWithProvider
+        CODE_SIGN_ENTITLEMENTS: RainMac/RainMacProvider.entitlements
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: hehe.software.rain.mac.debug
+          CODE_SIGN_ENTITLEMENTS: RainMac/RainMacProviderDebug.entitlements
+        Release:
+          PRODUCT_NAME: Rain
+    dependencies:
+      - target: RainCredentialProvider
+        embed: true
+      - package: GRDB
+        product: GRDB
+      - package: Raindrop
+        product: RaindropImport
+      - package: Raindrop
+        product: RaindropModels
+      - package: Raindrop
+        product: RaindropDarkMode
+      - package: ZIPFoundation
+        product: ZIPFoundation
+      - sdk: AVFoundation.framework
+      - framework: native/AdblockFFI.xcframework
+        embed: false
+        link: true
+  RainMacDirect:
+    <<: *rainMac
+    settings:
+      <<: *rainMacSettings
+      base:
+        <<: *rainMacBase
+        PRODUCT_NAME: RainDirect
+        PRODUCT_MODULE_NAME: RainMacDirect
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) RAIN_DIRECT
+        CODE_SIGN_ENTITLEMENTS: RainMac/RainMacDirect.entitlements
+        # Info.plist plus the Sparkle keys; scripts/check_direct_plist.py keeps them in step.
+        INFOPLIST_FILE: RainMac/Info-Direct.plist
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: hehe.software.rain.mac.debug
+          # The shared group stays for AutoFill; the forms group doesn't (mac-session-state-at-rest D1).
+          CODE_SIGN_ENTITLEMENTS: RainMac/RainMacDirectDebug.entitlements
+        Release:
+          PRODUCT_NAME: Rain
+    dependencies:
+      - target: RainCredentialProvider
+        embed: true
+      - package: GRDB
+        product: GRDB
+      - package: Raindrop
+        product: RaindropImport
+      - package: Raindrop
+        product: RaindropModels
+      - package: Raindrop
+        product: RaindropDarkMode
+      - package: ZIPFoundation
+        product: ZIPFoundation
+      - sdk: AVFoundation.framework
+      - framework: native/AdblockFFI.xcframework
+        embed: false
+        link: true
+      - package: Sparkle
+        product: Sparkle
+  RainCredentialProvider:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: RainCredentialProvider
+        excludes:
+          - Info.plist
+          - RainCredentialProvider.entitlements
+      - path: RainMac/Passwords/Store/KeychainCredentialStore.swift
+      - path: RainMac/Core/KeychainAccessGroup.swift
+      - path: RainMac/Passwords/CredentialStore.swift
+      - path: RainMac/Passwords/System/CredentialExchangeImporter.swift
+      - path: RainMac/Passwords/System/CredentialServiceMatching.swift
+      - path: RainMac/App/Spaces/SiteIdentity.swift
+      - path: RainMac/Resources/public_suffix_list.dat
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: hehe.software.rain.credential-provider
+        PRODUCT_MODULE_NAME: RainCredentialProvider
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: RainCredentialProvider/Info.plist
+        CODE_SIGN_ENTITLEMENTS: RainCredentialProvider/RainCredentialProvider.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        ENABLE_APP_SANDBOX: YES
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: hehe.software.rain.mac.debug.credential-provider
+  RainMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: RainMacTests
+    dependencies:
+      - target: RainMac
+      - package: Raindrop
+        product: RaindropImport
+      - package: Raindrop
+        product: RaindropModels
+      - package: Raindrop
+        product: RaindropDarkMode
+      - package: ZIPFoundation
+        product: ZIPFoundation
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: hehe.software.rain.mac.tests
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_MODULE_NAME: RainMacTests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Rain.app/Contents/MacOS/Rain
+        BUNDLE_LOADER: $(TEST_HOST)
+  RainMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: RainMacUITests
+    dependencies:
+      - target: RainMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: hehe.software.rain.mac.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_MODULE_NAME: RainMacUITests
+schemes:
+  RainMac:
+    management:
+      shared: true
+      isShown: true
+    build:
+      targets:
+        RainMac: all
+        RainMacTests: [test]
+        RainMacUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - RainMacTests
+        - RainMacUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+
+  RainMacWithProvider:
+    management:
+      shared: true
+      isShown: true
+    build:
+      targets:
+        RainMacWithProvider: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+
+  RainMacDirect:
+    management:
+      shared: true
+      isShown: true
+    build:
+      targets:
+        RainMacDirect: all
+    run:
+      config: Debug
+    archive:
+      config: Release

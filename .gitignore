@@ -1,0 +1,25 @@
+# build outputs
+build/
+DerivedData/
+native/adblock-ffi/target/
+
+# Xcode user state
+xcuserdata/
+*.xcuserstate
+.DS_Store
+
+# Required shipped protection data must survive the global *.json ignore.
+!RainMac/Browser/BundleLayout/Browser/Resources/**/*.json
+!RainMac/Browser/BundleLayout/Browser/DarkMode/*.json
+!RainMac/Resources/AppIcon.icon/icon.json
+!RainMac/Resources/AppIconDev.icon/icon.json
+
+# Local Python validation caches.
+__pycache__/
+
+/DerivedData-*/
+
+# Build folders end in .noindex so Spotlight never lists their copies of Rain.
+/*.noindex/
+
+!Packages/Raindrop/**/*.json

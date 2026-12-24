@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "lists": [
+    {
+      "id": "easylist",
+      "title": "EasyList",
+      "url": "https://easylist.to/easylist/easylist.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24
+    },
+    {
+      "id": "easyprivacy",
+      "title": "EasyPrivacy",
+      "url": "https://easylist.to/easylist/easyprivacy.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24
+    },
+    {
+      "id": "ubo-filters",
+      "title": "uBlock filters",
+      "url": "https://ublockorigin.github.io/uAssets/filters/filters.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "ubo-badware",
+      "title": "uBlock badware",
+      "url": "https://ublockorigin.github.io/uAssets/filters/badware.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "ubo-privacy",
+      "title": "uBlock privacy",
+      "url": "https://ublockorigin.github.io/uAssets/filters/privacy.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "ubo-quick-fixes",
+      "title": "uBlock quick fixes",
+      "url": "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "ubo-unbreak",
+      "title": "uBlock unbreak",
+      "url": "https://ublockorigin.github.io/uAssets/filters/unbreak.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "brave-specific",
+      "title": "Brave specific",
+      "url": "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-specific.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "brave-ios-specific",
+      "title": "Brave iOS specific",
+      "url": "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-ios-specific.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "brave-unbreak",
+      "title": "Brave unbreak",
+      "url": "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-unbreak.txt",
+      "defaultEnabled": true,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "brave-firstparty",
+      "title": "Brave first-party",
+      "url": "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-firstparty.txt",
+      "defaultEnabled": true,
+      "level": "aggressive",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "easylist-cookie",
+      "title": "EasyList Cookie",
+      "url": "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "ubo-annoyances",
+      "title": "uBlock annoyances",
+      "url": "https://ublockorigin.github.io/uAssets/filters/annoyances.txt",
+      "defaultEnabled": true,
+      "level": "aggressive",
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "ruadlist",
+      "title": "RU AdList",
+      "url": "https://easylist-downloads.adblockplus.org/advblock.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "ru"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "easylist-germany",
+      "title": "EasyList Germany",
+      "url": "https://easylist.to/easylistgermany/easylistgermany.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "de"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "easylist-spanish",
+      "title": "EasyList Spanish",
+      "url": "https://easylist-downloads.adblockplus.org/easylistspanish.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "es"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "easylist-portuguese",
+      "title": "EasyList Portuguese",
+      "url": "https://easylist-downloads.adblockplus.org/easylistportuguese.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "pt"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "easylist-italy",
+      "title": "EasyList Italy",
+      "url": "https://easylist-downloads.adblockplus.org/easylistitaly.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "it"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "easylist-dutch",
+      "title": "EasyList Dutch",
+      "url": "https://easylist-downloads.adblockplus.org/easylistdutch.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "nl"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "easylist-french",
+      "title": "EasyList French",
+      "url": "https://easylist-downloads.adblockplus.org/liste_fr.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "fr"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "turkish",
+      "title": "EasyList Turkish",
+      "url": "https://raw.githubusercontent.com/easylist/easylist/master/easylisttr/easylisttr.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "tr"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    },
+    {
+      "id": "nordic",
+      "title": "Nordic",
+      "url": "https://raw.githubusercontent.com/DandelionSprout/adfilt/master/NorwegianList.txt",
+      "defaultEnabled": false,
+      "level": "standard",
+      "locales": [
+        "nb",
+        "no",
+        "da",
+        "sv"
+      ],
+      "updateHours": 24,
+      "bundle": false
+    }
+  ]
+}

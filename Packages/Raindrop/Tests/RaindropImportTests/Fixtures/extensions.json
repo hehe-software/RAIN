@@ -1,0 +1,16 @@
+{
+  "metadata": {
+    "browser_name": "Safari",
+    "browser_version": "18.2",
+    "data_type": "extensions",
+    "export_time_usec": 1,
+    "schema_version": 1
+  },
+  "extensions": [
+    {
+      "display_name": "SENTINEL-EXTENSION-do-not-keep",
+      "developer_name": "SENTINEL-DEVELOPER-do-not-keep",
+      "composed_identifier": "SENTINEL-EXTENSION-ID-do-not-keep"
+    }
+  ]
+}

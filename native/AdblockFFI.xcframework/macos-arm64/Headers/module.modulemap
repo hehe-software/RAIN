@@ -1,0 +1,4 @@
+module RainAdblockFFI {
+    header "rain_adblock.h"
+    export *
+}

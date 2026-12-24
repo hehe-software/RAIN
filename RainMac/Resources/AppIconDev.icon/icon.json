@@ -1,0 +1,27 @@
+{
+  "fill" : {
+    "solid" : "srgb:0.143952,0.239658,0.416459,1.000000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name" : "Storm.png",
+          "name" : "Storm"
+        }
+      ],
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

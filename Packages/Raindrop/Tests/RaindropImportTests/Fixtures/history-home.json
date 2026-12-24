@@ -1,0 +1,17 @@
+{
+  "metadata": {
+    "browser_name": "Safari",
+    "browser_version": "18.3",
+    "data_type": "history",
+    "export_time_usec": 31,
+    "schema_version": 1
+  },
+  "history": [
+    {
+      "url": "https://home.example/",
+      "title": "Home",
+      "time_usec": 4000,
+      "visits_count": 3
+    }
+  ]
+}

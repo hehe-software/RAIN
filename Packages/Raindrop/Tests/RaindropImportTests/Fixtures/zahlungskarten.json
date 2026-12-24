@@ -1,0 +1,15 @@
+{
+  "metadata": {
+    "browser_name": "Safari",
+    "browser_version": "18.2",
+    "data_type": "payment_cards",
+    "export_time_usec": 1,
+    "schema_version": 1
+  },
+  "payment_cards": [
+    {
+      "card_number": "SENTINEL-CARD-LOCALIZED-778899",
+      "cardholder_name": "SENTINEL-CARDHOLDER-LOCALIZED"
+    }
+  ]
+}

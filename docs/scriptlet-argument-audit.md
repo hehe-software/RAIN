@@ -1,0 +1,75 @@
+# Ordinary scriptlet argument-sink audit (task 2.7, 2026-10-16)
+
+Rain-authored changes under MPL-2.0. No upstream scriptlet implementation was consulted or copied.
+
+## Scope and method
+
+Decoded every entry in the bundle's `resources.json`, selected entries with `(permission & 1) == 0`, enumerated numbered argument placeholders, and traced each argument through the emitted prelude and includes to side effects and returned values. There are 84 resources: 21 gated, 63 ordinary, of which 40 accept template arguments and 23 have no filter-argument substitution. The table below covers all 40 argument-taking ordinary resources, including aliases through their owning resource. Unused helper definitions embedded in each payload are not reachable argument sinks merely because their text is present.
+
+The sink review covered HTML parsing, attribute names, URL/navigation/network calls, CSS and computed CSS returns, code evaluation and string timers, regular expressions, getter returns, parsed JSON returns, and fetch/XHR request and response rewriting. Forwarding unchanged page inputs to an original function is distinguished below from inserting list arguments into those inputs.
+
+## Fixes
+
+- `prevent-innerHTML`: supplying argument 3 can now only make an affected getter return the empty string. The setter still blocks matching writes; unaffected getters return their original value. Replacement HTML never escapes the ordinary resource. Read-only checks found no matching use in the bundled `filter-sources/*.txt`; the specified container cache contains WebKit data and no filter-list text files. There is no observed replacement-value requirement, so no trusted replacement variant was added.
+- `href-sanitizer`: every source mode (text, named attribute, bracketed attribute, query parameter) passes through one validator. Input must begin with absolute `http://` or `https://`, parse with `new URL(value, location.href)`, and have parsed protocol `http:` or `https:`. The canonical parsed `href` is written. Invalid, relative, JavaScript, data, VBScript and blob URLs are refused. This is deliberately stricter than merely resolving a relative URL against the page.
+- `set-attr`: event refusal and the active-attribute copy deny list use the lowercased local name after the final colon. Copy mode additionally allows only `title`, `alt`, `id`, `class`, `role`, `aria-*`, and `data-*`; this prevents missed URL attributes and SVG presentation attributes such as `fill` from accepting arbitrary copied values. Prefixes, actual namespaced source or destination Attr nodes, and copies to SVG script/use/a/image/feImage/animate*/set elements are refused. SVG animation `attributeName`, `values`, `from`, `to` and `by` are refused even for safe literals. Other non-event literal assignments retain the existing empty/boolean/bounded-integer safe set.
+- `spoof-css`: guard computed-style return values because page code can copy them into live styles. Refuse `url(`, `image-set(`, `expression(` and `@import`; also reject syntax outside a conservative identifier/number/color/dimension character set. This excludes parentheses, escapes, comments, quotes, at-rules and declaration delimiters, covering escaped/comment-obfuscated URL functions, other image functions and custom-property indirection. Complex functional values such as `calc()` and `rgb()` are consequently refused too; simple dimensions such as `12px` remain available.
+- `proxy-apply-config`: although no current ordinary consumer sends its configuration to an active sink, the ordinary resource previously stored arbitrary JSON strings. It now stores only the known `skipToString` boolean and carries forward no arbitrary page/list fields, enforcing the fixed-safe-value rule at this configuration boundary too.
+- Generator: any source containing a numbered placeholder and any backtick now fails validation before tokenization. The check applies to authored sources, includes, and final decoded output, including the base resources. No authored scriptlet or include currently uses backticks, so no template-literal rewrite was needed. Regenerated `resources.json` successfully (84 entries).
+
+## Argument audit table
+
+Argument numbers refer to the filter's positional arguments. “Regex” means `new RegExp` inside a caught helper or caught local construction; matching can still consume CPU on hostile patterns. No regex text is evaluated as JavaScript.
+
+| Resource (.js) | Args and propagation | Sinks / return path | Verdict or fix |
+| --- | --- | --- | --- |
+| abort-current-inline-script | 1 property chain; 2 script text substring/regex | Property getter/setter traps; reads current script text/src; returns existing page value or throws | Blocks execution. No list HTML, URL or code returned. Regex is caught. |
+| abort-on-property-read | 1 property chain | Getter throws; intermediate getters retain page objects | Blocking only. |
+| abort-on-property-write | 1 property chain | Setter throws; getter returns captured page value | Blocking only. |
+| abort-on-stack-trace | 1 property chain; 2 stack substring | Getter/setter trap; returns existing value or throws | Blocking only; no replacement argument. |
+| addEventListener-defuser | 1 event-type matcher; 2 listener-text matcher | Suppresses listener registration or forwards page listener unchanged | No generated listener code. |
+| bab-defuser | 1 unused | Fixed detector stubs; eval proxy suppresses detector code or forwards existing page code | No argument reaches eval or stub return values. |
+| edit-inbound-object | 1 function chain; 2 argument index; 3 JSONPath query/filter/action | Resolves/wraps function; deletes selected fields in page object argument; regex predicates/action parsing; forwards call and its original return | `rainJPApply(..., false)` refuses every assign/merge/replacement action. Only deletion can reach original call, including when wrapping a network/code API. |
+| fab-defuser | 1 unused | Fixed detector stubs/callbacks | No argument sink; callbacks are page functions. |
+| href-sanitizer | 1 selector; 2 source attribute/text/query-key selector | Reads text/attribute/query value; `new URL`; `setAttribute('href', ...)` | **Fixed:** common absolute HTTP(S) validation after extraction in every mode. |
+| json-edit-fetch-request | 1 JSONPath query/filter/action; 2–7 request match options (unused options ignored) | Regex matching; `fetch`; `new Request` using existing page request; modified JSON body | Removal only with `allowAssign=false`; URL/input/headers preserved. No list value enters body or URL. |
+| json-edit-fetch-response | 1 query/filter/action; 2–7 request match options | Regex matching; original fetch; JSON parse/stringify to new Response body | Removal only with `allowAssign=false`; no argument inserted into JSON strings/HTML/URLs. |
+| json-edit | 1 query/filter/action; 2–5 options (`matches` controls text matcher) | JSON.parse return-object override; regex matching | Removal only with `allowAssign=false`; assigned HTML/URL/code cannot reach return. |
+| json-prune-fetch-response | 1 prune paths; 2 required paths; 3–9 request match options | Original fetch; JSON parse/stringify; new Response body; regex request matcher | Only deletes fields/array records. Existing response strings survive unchanged; no argument text inserted. |
+| json-prune-xhr-response | 1 prune paths; 2 required paths; 3–9 request match options | Original XHR open/send; responseText/response getters return pruned JSON/object; regex request matcher | Deletion only. Original request URL is forwarded unchanged. |
+| json-prune | 1 prune paths; 2 required paths | JSON.parse and Response.json return objects | Deletion only; no list value assigned into returned objects. |
+| jsonl-edit-xhr-response | 1 query/filter/action; 2–9 request match options | XHR open/send forwarding; responseText/response getters; per-line JSON stringify; regex matching | Removal only with `allowAssign=false`; unchanged non-JSON lines and surviving page values are retained, no attacker replacement inserted. |
+| m3u-prune | 1 segment-line matcher; 2 URL matcher | Regex matchers; fetch/XHR response text transformation; original URLs forwarded | Only removes complete existing segment records and adjacent discontinuity. Requires EXTM3U header; inserts no argument into playlist, segment URL, response metadata or body. |
+| nano-setInterval-booster | 1 callback-text substring; 2 delay matcher; 3 numeric multiplier | Original setInterval with unchanged page callback/string and multiplied numeric delay | No list string becomes timer code. Alters timing only. |
+| nano-setTimeout-booster | 1 callback-text substring; 2 delay matcher; 3 numeric multiplier | Original setTimeout with unchanged page callback/string and multiplied numeric delay | No list string becomes timer code. Alters timing only. |
+| no-eval-if | 1 code substring matcher | Eval wrapper blocks a match or forwards unchanged page code | List argument used only for comparison, never executed. |
+| no-fetch-if | 1 URL substring/regex matcher | Fetch wrapper returns fixed rejected TypeError, otherwise forwards original request | No synthetic response-body argument or replacement URL; blocking only. Regex is caught. |
+| no-requestAnimationFrame-if | 1 callback matcher with optional negation | Callback text/regex comparison; suppresses scheduling or forwards page callback | No list code scheduled. Regex is caught. |
+| no-setInterval-if | 1 callback-text substring; 2 delay matcher | Suppresses interval or forwards unchanged page args | No list string reaches string timer. |
+| no-setTimeout-if | 1 callback-text substring; 2 delay matcher | Suppresses timeout or forwards unchanged page args | No list string reaches string timer. |
+| no-window-open-if | 1 URL substring matcher | `window.open` wrapper returns null or forwards page URL unchanged | No argument used as a navigation URL. |
+| no-xhr-if | 1 URL substring/regex matcher | XHR open wrapper neuters matching open/send or forwards page args | No response rewriting or new URL. Regex is caught. |
+| prevent-innerHTML | 1 selector; 2 HTML text matcher/regex with optional negation; 3 replacement-presence flag | innerHTML getter/setter override | **Fixed:** affected getter returns only empty string, never arg 3. Original getter otherwise; matching setter blocked. |
+| prevent-window-open | 1 URL substring matcher | `window.open` wrapper returns null or forwards original page args | Blocking only; no list URL. |
+| proxy-apply-config | 1 JSON configuration | JSON.parse into configuration stored under `Symbol.for('rain.proxy-apply')` | **Hardened:** only the known boolean `skipToString` is stored; arbitrary JSON fields are discarded. No consumer of the symbol exists in emitted ordinary implementations, and no active HTML/URL/code/CSS sink was found. |
+| refresh-defuser | 1 numeric delay | Removes refresh meta; function-valued timer invokes fixed `window.stop()` | No URL promoted; no string timer. |
+| remove-attr | 1 attribute-name list; 2 selector | querySelectorAll; removeAttribute for supplied names | Removes only, no setAttribute or parsing. |
+| remove-class | 1 class-name list; 2 selector | querySelectorAll; classList.remove | Removes only. |
+| remove-cookie | 1 cookie-name substring | Expiring document.cookie assignments using existing page cookie names and fixed attributes; function timer | Removal only; list text is not cookie payload or domain/path. |
+| remove-node-text | 1 node name/regex; 2 text matcher; 3–9 includes/condition/excludes, sedCount, stay, quitAfter options | Regex matchers; nodeValue/textContent set to empty string; function-valued stop timer | Only empties text (including script/style nodes), no replacement bytes. Other options affect scope/count/timing only. |
+| set-attr | 1 selector; 2 target attribute; 3 safe literal or source-attribute selector | `setAttribute` using arg 2; copied page value or fixed-safe literal | **Fixed:** local-name checks, inert copy allowlist, namespace checks, SVG target restrictions and animation prohibition. Copy cannot reach HTML, URL, code or CSS presentation sink. |
+| set-constant | 1 property chain; 2 safe token; 3–9 options (`as` fixed function/callback/resolved/rejected modes) | Getter override or fallback property assignment; fixed function/promise return | Existing gate accepts only enumerated safe tokens or integers −32767…32767. No arbitrary strings/JSON. Getter, function and promise payloads all derive from the same validated value. Property names are traversal targets, never payload text. |
+| set-cookie | 1 cookie name; 2 safe-item token | document.cookie; encoded name and encoded safe value, fixed removal attribute | Existing shared value gate; no arbitrary value or cookie attributes. |
+| set-local-storage-item | 1 storage key; 2 safe-item token | localStorage.setItem/removeItem; subsequent page reads | Existing safe-item gate; arbitrary payloads refused. Key is not used as a value. |
+| set-session-storage-item | 1 storage key; 2 safe-item token | sessionStorage.setItem/removeItem; subsequent page reads | Same safe-item gate and return-path boundary. |
+| spoof-css | 1 selector; 2/4/6/8/10 property keys; 3/5/7/9/11 values | Computed-style property/getPropertyValue returns; numeric DOMRect width/height | **Fixed:** no URL-bearing/functional/declaration CSS returned from list arguments; bounds use numeric parse only. |
+
+No reachable ordinary argument path inserts data into outerHTML, insertAdjacentHTML, document.write, DOMParser, createContextualFragment, Function, import(), CSSStyleSheet.insertRule, or a new location/src/action URL. The live attribute and indirect computed-style/getter sinks are addressed above. JSON response serialization preserves page-authored strings; the ordinary operations remove data rather than create new strings from filter arguments. Pre-existing page code and URLs forwarded unchanged are not new argument payloads.
+
+## Harness and build
+
+Extended `testAnUntrustedListCouldRunTrustedScriptlets` in its existing engine-output JSContext flow, which is shared by ordinary, legacy-alias and serialized-engine checks. Added Element innerHTML modeling, URL/query modeling with HTTP(S) positive controls, namespaced Attr/SVG models, and computed-style positive/negative controls. Assertions cover empty HTML getter output, refusal of JavaScript hrefs and query URLs, refusal of namespaced p:href copies and namespaced source/target copies, SVG dangerous-element copies and animation literals, plus unsafe CSS refusal and safe dimension retention.
+
+Tests were not run, per brief. These are modeled DOM behavior assertions, not evidence of a live WebKit run.
+
+Build: the exact common-build.md Debug arm64 build-for-testing command, with CODE_SIGNING_ALLOWED=NO, succeeded (`TEST BUILD SUCCEEDED`). The final rebuild includes the configuration hardening and complete harness changes. Warnings were reported in unrelated workspace/command-bar/link-preview test sources and by AppIntents metadata extraction; there were no build errors. Log: `DerivedData/trust-fix4-build.log`.

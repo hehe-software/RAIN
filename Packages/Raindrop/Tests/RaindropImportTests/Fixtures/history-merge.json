@@ -1,0 +1,46 @@
+{
+  "metadata": {
+    "browser_name": "Safari",
+    "browser_version": "18.2",
+    "data_type": "history",
+    "export_time_usec": 10,
+    "schema_version": 1
+  },
+  "history": [
+    {
+      "url": "https://Example.com/a#x",
+      "title": "Old",
+      "time_usec": 1000000,
+      "visits_count": 9
+    },
+    {
+      "url": "https://example.com/a",
+      "title": "New",
+      "time_usec": 5000000,
+      "visits_count": 4,
+      "latest_visit_was_load_failure": false,
+      "latest_visit_was_http_get": true,
+      "destination_url": "https://example.com/elsewhere",
+      "destination_time_usec": 5000001
+    },
+    {
+      "url": "https://example.com/a/",
+      "title": "Slash",
+      "time_usec": 2000000,
+      "visits_count": 1
+    },
+    {
+      "url": "https://fail.example/down",
+      "title": "Failed",
+      "time_usec": 3000000,
+      "visits_count": 8,
+      "latest_visit_was_load_failure": true
+    },
+    {
+      "url": "ftp://files.example/a",
+      "title": "FTP",
+      "time_usec": 4000000,
+      "visits_count": 1
+    }
+  ]
+}

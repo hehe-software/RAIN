@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-09-27T10:42:07Z",
+  "converter": {
+    "revision": "ac0f7516abb5fef2cc6bd8464795c3f257c82777",
+    "adblock": "0.13.3"
+  },
+  "license": {
+    "attribution": "https://easylist.to/",
+    "terms": "https://easylist.to/pages/licence.html"
+  },
+  "lists": [
+    {
+      "id": "easylist",
+      "url": "https://easylist.to/easylist/easylist.txt",
+      "sha256": "1f0b3488978a72aad9a00044b6f36bc2c46d43106bdc714f2240e7d275c6914a",
+      "convertedSha256": "d62fd8d245090f92dbcea0255c618e0655b24dd91558a43470dd16cc20496dbd",
+      "fetchedAt": "2026-09-27T10:33:53Z",
+      "convertedRules": 80997,
+      "blockActions": 56459
+    },
+    {
+      "id": "easyprivacy",
+      "url": "https://easylist.to/easylist/easyprivacy.txt",
+      "sha256": "9820d168c5e7dc450d63dab8e120ad75c94ca9424c3bb13fd83758f55b993142",
+      "convertedSha256": "95d4336cac0c07ce205a74d40ea319b782c6c05216aa65a0d11175855a33284b",
+      "fetchedAt": "2026-09-27T10:33:54Z",
+      "convertedRules": 56104,
+      "blockActions": 55253
+    }
+  ]
+}

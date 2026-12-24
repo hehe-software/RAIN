@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "browser_name": "Safari",
+    "browser_version": "18.2",
+    "data_type": "payment_cards",
+    "export_time_usec": 1,
+    "schema_version": 1
+  },
+  "payment_cards": [
+    {
+      "card_number": "SENTINEL-CARD-9911223344556677",
+      "card_name": "SENTINEL-CARDNAME-do-not-keep",
+      "cardholder_name": "SENTINEL-CARDHOLDER-do-not-keep",
+      "card_expiration_month": 11,
+      "card_expiration_year": 2027
+    }
+  ]
+}
