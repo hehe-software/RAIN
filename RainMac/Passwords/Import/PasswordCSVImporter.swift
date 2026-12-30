@@ -54,9 +54,9 @@ enum PasswordCSVImporter {
             let header = try row(bytes, cursor: &cursor, capture: nil).map { $0.text.lowercased().trimmingCharacters(in: .whitespaces) }
             guard !header.isEmpty, Set(header).count == header.count else { throw PasswordImportError.unsupportedHeaders }
             func column(_ names: [String]) -> Int? { names.compactMap { header.firstIndex(of: $0) }.first }
-            guard let url = column(["url", "login_uri", "website", "website_url", "origin"]),
-                  let password = column(["password", "login_password"]),
-                  let username = column(["username", "login_username", "email"]) else { throw PasswordImportError.unsupportedHeaders }
+            guard let url = column(["url", "login_uri", "website", "website_url", "web site", "origin"]),
+                  let password = column(["password", "login_password", "pwd"]),
+                  let username = column(["username", "login_username", "login name", "login", "email"]) else { throw PasswordImportError.unsupportedHeaders }
             let email = column(["email"])
             let type = column(["type", "item_type"])
             let codeColumns = Set(header.indices.filter { ["otpauth", "totp", "login_totp", "otpsecret", "otp"].contains(header[$0]) })
@@ -93,15 +93,43 @@ enum PasswordCSVImporter {
                     result.skipped.notes += 1; continue
                 }
                 result.skipped.codes += codeColumns.filter { fields[$0].present }.count
-                guard let origin = LoginOrigin(imported: value(url)), !value(password).isEmpty else {
+                // A login saved for several sites is one login for each of them in Rain. App
+                // addresses ("androidapp://") beside a site's are left out.
+                var origins: [LoginOrigin] = []
+                for address in addresses(in: value(url)) {
+                    if let origin = LoginOrigin(imported: address), !origins.contains(origin) { origins.append(origin) }
+                }
+                guard !origins.isEmpty, !value(password).isEmpty else {
                     result.invalid += 1; continue
                 }
                 let user = value(username).isEmpty ? value(email) : value(username)
-                result.logins.append(NewLogin(origin: origin, username: user, password: value(password)))
-                result.valid += 1
+                for origin in origins {
+                    result.logins.append(NewLogin(origin: origin, username: user, password: value(password)))
+                    result.valid += 1
+                }
             }
             return result
         }
+    }
+
+    /// Bitwarden and Proton Pass put every address of a login in one cell, joined by "," or
+    /// ", ". A comma can also belong to an address's path or query, so it only starts a new
+    /// address before a scheme, or while the address so far is just a host.
+    private static func addresses(in cell: String) -> [String] {
+        var result: [String] = []
+        for piece in cell.split(separator: ",", omittingEmptySubsequences: false) {
+            let text = piece.trimmingCharacters(in: .whitespacesAndNewlines)
+            let hasScheme = text.range(of: "^[A-Za-z][A-Za-z0-9+.-]*://", options: .regularExpression) != nil
+            if let last = result.last, !hasScheme {
+                let rest = last.range(of: "://").map { last[$0.upperBound...] } ?? last[...]
+                if rest.contains(where: { "/?#".contains($0) }) {
+                    result[result.count - 1] = last + "," + piece
+                    continue
+                }
+            }
+            result.append(text)
+        }
+        return result
     }
 
     private struct Field { var text: String; var present: Bool; var quoted: Bool }

@@ -96,6 +96,7 @@ struct SettingsEntry: Hashable, Identifiable, Sendable {
     static let searchEngine = SettingsEntry("searchEngine", .general, "Search engine", "google bing duckduckgo address bar")
     static let autoplaySound = SettingsEntry("autoplaySound", .general, "Allow websites to autoplay sound", "video audio media mute")
     static let appearance = SettingsEntry("appearance", .appearance, "Appearance", "dark light mode theme")
+    static let appIcon = SettingsEntry("appIcon", .appearance, "App icon", "dock picture logo rain")
     static let sidebarSide = SettingsEntry("sidebarSide", .appearance, "Sidebar side", "left right")
     static let newTab = SettingsEntry("newTab", .appearance, "New Tab", "start page address field")
     static let motion = SettingsEntry("motion", .appearance, "Motion", "animation reduce motion")
@@ -110,6 +111,7 @@ struct SettingsEntry: Hashable, Identifiable, Sendable {
     static let moveToRain = SettingsEntry("moveToRain", .passwords, "Move to Rain…", "import passwords export file")
     static let clearWebsiteData = SettingsEntry("clearWebsiteData", .privacy, "Clear Website Data…", "cookies storage cache sign out")
     static let alwaysVisit = SettingsEntry("alwaysVisit", .privacy, "Websites You Always Visit", "certificate warning trust forget not secure")
+    static let privacyPolicy = SettingsEntry("privacyPolicy", .privacy, "Rain Privacy Policy", "data collection legal")
     static let siteShortcuts = SettingsEntry("siteShortcuts", .shortcuts, "Site Shortcuts", "website open split custom key binding assign record add")
     static let keyboardSettings = SettingsEntry("keyboardSettings", .shortcuts, "Open Keyboard Settings…", "mission control control sessions ⌃1 system")
     static let agentsSwitch = SettingsEntry("agentsSwitch", .agents, "Let coding agents use Rain", "mcp claude code codex")
@@ -121,12 +123,12 @@ struct SettingsEntry: Hashable, Identifiable, Sendable {
 
     static let all: [SettingsEntry] = [
         defaultBrowser, searchEngine, autoplaySound,
-        appearance, sidebarSide, newTab, motion, websiteDarkMode, darkModeTheme,
+        appearance, sidebarSide, newTab, motion, websiteDarkMode, darkModeTheme, appIcon,
         tabSleep, neverSleep,
         downloadFolder, askWhereToSave,
         autoFill, savedPasswords, moveToRain,
         clearWebsiteData,
-        alwaysVisit,
+        alwaysVisit, privacyPolicy,
         siteShortcuts, keyboardSettings,
         agentsSwitch, agentsList, agentsTesting, agentsActivity,
         developMenu, webInspection,

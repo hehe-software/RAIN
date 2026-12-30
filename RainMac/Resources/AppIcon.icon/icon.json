@@ -1,13 +1,21 @@
 {
   "fill" : {
-    "solid" : "srgb:0.345098,0.698039,0.949020,1.000000"
+    "solid" : "srgb:0.133333,0.392157,0.976471,1.000000"
   },
   "groups" : [
     {
       "layers" : [
         {
           "glass" : false,
-          "image-name" : "Rain.png",
+          "image-name-specializations" : [
+            {
+              "value" : "Rain.png"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "RainDark.png"
+            }
+          ],
           "name" : "Rain"
         }
       ],

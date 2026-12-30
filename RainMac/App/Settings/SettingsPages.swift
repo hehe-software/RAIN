@@ -184,6 +184,10 @@ private struct AppearanceSettingsPage: View {
             Section("Websites") {
                 WebsiteDarkModePickers(settings: appearanceSettings, canInteract: canInteract)
             }
+
+            Section {
+                AppIconPicker(settings: .shared, canInteract: canInteract)
+            }
         }
     }
 }
@@ -357,6 +361,11 @@ private struct PrivacySettingsPage: View {
                 Text("Removes cookies and website storage from normal browsing. History, bookmarks, and private windows are kept.")
             }
             AlwaysVisitSection(profiles: profiles, canInteract: canInteract)
+            Section {
+                Link(SettingsEntry.privacyPolicy.title, destination: RainConfiguration.privacyPolicyURL)
+                    .accessibilityIdentifier("privacyPolicy")
+                    .settingsAnchor(.privacyPolicy)
+            }
         }
     }
 }

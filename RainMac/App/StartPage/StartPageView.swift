@@ -436,7 +436,7 @@ struct StartPageWelcome: View {
                     }
                     if passwords.isInstalled {
                         Divider()
-                        StartPageWelcomeRow(title: "Fill passwords from the Passwords app", detail: "Turn on AutoFill for Rain in System Settings.",
+                        StartPageWelcomeRow(title: "Use Rain passwords in other apps", detail: "Turn on AutoFill for Rain in System Settings.",
                                             symbol: "key", button: "Turn On…",
                                             identifier: "startPage.getStarted.autoFill", completed: passwords.isEnabled == true,
                                             action: passwords.openSystemSettings)

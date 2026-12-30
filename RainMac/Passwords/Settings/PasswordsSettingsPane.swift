@@ -46,7 +46,7 @@ struct PasswordsSettingsPane: View {
             } header: {
                 Text("Import")
             } footer: {
-                Text("Import passwords from another browser's export file. Passkeys aren't imported.")
+                Text("Import passwords from Apple Passwords, another browser or a password manager, using its export file. Passkeys aren't imported.")
             }
         }
         .onDisappear { model.lock() }

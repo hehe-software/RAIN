@@ -139,6 +139,22 @@ final class PasswordImportFlowTests: XCTestCase {
         XCTAssertEqual(emptyRows.valid, 1)
         XCTAssertEqual(emptyRows.logins.first?.origin.port, 8443)
 
+        // Bug (2026-12-25): Bitwarden and Proton Pass join a login's addresses in one cell, which
+        // Rain dropped or saved under a host like "one.test,two.test". RoboForm and KeePass name
+        // their columns differently.
+        func hosts(_ text: String) throws -> [String] {
+            let result = try PasswordCSVImporter.parse(Data(text.utf8))
+            XCTAssertTrue(result.logins.allSatisfy { $0.username == "u" && $0.password == "p" })
+            return result.logins.map(\.origin.host)
+        }
+        let bitwarden = "type,login_uri,login_username,login_password\r\nlogin,"
+        XCTAssertEqual(try hosts(bitwarden + "\"https://one.test/a,https://two.test\",u,p\r\n"), ["one.test", "two.test"])
+        XCTAssertEqual(try hosts(bitwarden + "\"one.test,two.test\",u,p\r\n"), ["one.test", "two.test"])
+        XCTAssertEqual(try hosts(bitwarden + "\"androidapp://app.one,https://one.test,https://one.test/b\",u,p\r\n"), ["one.test"])
+        XCTAssertEqual(try hosts("url,username,password\r\n\"https://one.test/x,y?z=1,2, https://two.test\",u,p\r\n"), ["one.test", "two.test"])
+        XCTAssertEqual(try hosts("Name,Url,MatchUrl,Login,Pwd,Note\r\nn,https://one.test,,u,p,\r\n"), ["one.test"])
+        XCTAssertEqual(try hosts("Account,Login Name,Password,Web Site,Comments\r\na,u,p,one.test,\r\n"), ["one.test"])
+
         // A Safari-style archive: payment local header and payload must never be read.
         let zip = directory.appendingPathComponent("safari-export.zip")
         let archive = try Archive(url: zip, accessMode: .create)

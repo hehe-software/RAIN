@@ -101,10 +101,13 @@ final class BrowserAppearanceSettings {
     var websiteDarkMode: WebsiteDarkMode {
         get { WebsiteDarkMode(rawValue: defaults.string(forKey: Self.websiteDarkModeKey) ?? "") ?? Self.defaultWebsiteDarkMode }
         set {
-            guard newValue != websiteDarkMode else { return }
-            defaults.set(newValue.rawValue, forKey: Self.websiteDarkModeKey)
-            if newValue != .off { DarkModeFixes.preload() }
-            NotificationCenter.default.post(name: Self.didChange, object: values)
+            if newValue != websiteDarkMode {
+                defaults.set(newValue.rawValue, forKey: Self.websiteDarkModeKey)
+                if newValue != .off { DarkModeFixes.preload() }
+                NotificationCenter.default.post(name: Self.didChange, object: values)
+            }
+            // Also when it was Off already: sites turned on since then go off too.
+            if newValue == .off { SiteDarkMode.shared.endOnChoices() }
         }
     }
     var websiteDarkTheme: String {

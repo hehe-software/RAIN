@@ -367,6 +367,79 @@ final class WebsiteDarkModeFlowTests: XCTestCase {
         settings.websiteDarkMode = .always
         try await darkened()
     }
+    /// Bug: a site once set to On stayed dark after Website Dark Mode was
+    /// set to Off, on open pages and on new loads, because the site's choice outranked the setting.
+    /// Off now also ends the On choices (every profile and private window). Choosing Off while it
+    /// is already Off does the same, for choices left from before. A site's Off choice is kept, and
+    /// a site can be turned on again afterwards.
+    func testOffEndsSitesSetToOn() async throws {
+        executionTimeAllowance = 60
+        let settings = BrowserAppearanceSettings.shared
+        let oldMode = TestHostIsolation.defaults.object(forKey: BrowserAppearanceSettings.websiteDarkModeKey)
+        let oldStore = SiteDarkMode.shared.store, oldShields = SiteShields.store
+        let oldSuppression = EngineStore.shared.suppressEnginesForTesting, oldMotion = settings.motion
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("rain-dark-off-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let library = try await BrowserLibraryStore.open(at: directory.appendingPathComponent("library.sqlite"))
+        let work = try await library.createProfile(name: "Work")
+        SiteDarkMode.shared.install(library.siteDarkMode)
+        SiteShields.install(MemorySiteShieldSettingsStore())
+        EngineStore.shared.suppressEnginesForTesting = true
+        settings.websiteDarkMode = .off
+        settings.motion = .reduced
+        defer {
+            if let oldMode { TestHostIsolation.defaults.set(oldMode, forKey: BrowserAppearanceSettings.websiteDarkModeKey) }
+            else { TestHostIsolation.defaults.removeObject(forKey: BrowserAppearanceSettings.websiteDarkModeKey) }
+            settings.motion = oldMotion
+            SiteDarkMode.shared.install(oldStore); SiteShields.install(oldShields)
+            EngineStore.shared.suppressEnginesForTesting = oldSuppression
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let server = try PlaylistFixtureServer()
+        defer { server.stop() }
+        server.setRoutes(["/light": "<!doctype html><html><head><style>body { background: #fff; color: #000 }</style></head><body>Light</body></html>"])
+        let context = BrowsingContext(mode: .privateBrowsing)
+        let session = BrowserSession(browsingContext: context, rulesLoader: { _ in [] }, webViewFactory: { config in
+            config.websiteDataStore = context.websiteDataStore
+            return WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
+        }, pageTextDefaults: TestHostIsolation.defaults, readerDefaults: TestHostIsolation.defaults)
+        defer { session.close(); SiteDarkMode.shared.discardPrivateOverlay(for: context) }
+        session.activate()
+        let webView = try XCTUnwrap(session.webView)
+        webView.appearance = NSAppearance(named: .darkAqua)
+        let url = URL(string: "http://127.0.0.1:\(server.port)/light")!
+        let host = SiteDarkMode.key("127.0.0.1"), store = library.siteDarkMode
+        func shows(dark: Bool, line: UInt = #line) async throws {
+            var last = ""
+            try await eventually(line: line, describe: { last }) {
+                let state = session.runtime?.websiteDarkMode?.state ?? "nil"
+                let page = try await webView.evaluateJavaScript("document.readyState + getComputedStyle(document.body).backgroundColor + document.querySelectorAll('style.rain-dark-style').length") as? String ?? ""
+                last = "state=\(state) \(page)"
+                return session.committedURL == url && !webView.isLoading && state == (dark ? "on" : "off")
+                    && (page == "completergb(255, 255, 255)0") == !dark
+            }
+        }
+        // Left from before: the setting is Off, sites in two profiles are On, one is Off.
+        store.setChoice(.on, host: host, profileID: BrowserProfile.personalID)
+        store.setChoice(.on, host: "one.test", profileID: work.id)
+        store.setChoice(.off, host: "two.test", profileID: work.id)
+        session.enqueueLoad(url)
+        try await shows(dark: true)
+        settings.websiteDarkMode = .off
+        try await shows(dark: false)
+        XCTAssertEqual(store.choice(host: host, profileID: BrowserProfile.personalID), .default)
+        XCTAssertEqual(store.choice(host: "one.test", profileID: work.id), .default)
+        XCTAssertEqual(store.choice(host: "two.test", profileID: work.id), .off)
+        // On for one site still works with the setting Off, and lasts over a load.
+        SiteDarkMode.shared.setChoice(.on, host: host, context: context)
+        try await shows(dark: true)
+        // From Always to Off, with the private window's own On.
+        settings.websiteDarkMode = .always
+        settings.websiteDarkMode = .off
+        try await shows(dark: false)
+        webView.reload()
+        try await shows(dark: false)
+    }
     /// Contrast regressions from the real-site A/B (2026-11-20), one fixture element per
     /// confirmed mechanism: text must stay readable on a darkened background.
     /// - A page `!important` rule in a style sheet placed in `<body>`, after the engine's sheets

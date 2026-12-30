@@ -567,6 +567,9 @@ final class UICaptureTourTests: XCTestCase {
         settings.sidebar.updateSearch()
         await shoot("search")
         await shoot("jump") { settings.sidebar.openSelected() }
+        settings.sidebar.searchField.stringValue = "app icon"
+        settings.sidebar.updateSearch()
+        await shoot("app-icon") { settings.sidebar.openSelected() }
         settings.sidebar.clearSearch()
         settings.select(page: .shortcuts)
         settings.shortcuts.filter = "⇧⌘"

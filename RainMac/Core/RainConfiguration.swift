@@ -10,6 +10,8 @@ import Foundation
 /// `version (build)`. Another product's build key is left unused.
 enum RainConfiguration {
     static let remoteURL = URL(string: "https://www.hehe.software/rain/config.json")!
+    /// The page Rain for iPhone and iPad links to; it covers Rain for Mac in both channels.
+    static let privacyPolicyURL = URL(string: "https://hehe.software/rain/privacy-policy.html")!
 
     /// `Application Support/RainMac/config.json`, beside the browser filter directory.
     static var fileURL: URL {

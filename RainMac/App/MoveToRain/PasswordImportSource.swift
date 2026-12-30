@@ -8,6 +8,7 @@ enum PasswordImportSource: String, CaseIterable {
     case apple = "Apple Passwords and Safari"
     case chrome = "Chrome", edge = "Edge", brave = "Brave", arc = "Arc", opera = "Opera", vivaldi = "Vivaldi"
     case firefox = "Firefox", onePassword = "1Password", bitwarden = "Bitwarden", dashlane = "Dashlane", lastPass = "LastPass", proton = "Proton Pass"
+    case other = "Another app"
 
     static let systemTransferInstruction = "In Passwords, choose File ▸ Export All Items to App…, then choose Rain."
     static var supportsTransferOS: Bool { ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)) }
@@ -47,6 +48,8 @@ enum PasswordImportSource: String, CaseIterable {
         case .proton:
             // https://proton.me/support/pass-export
             steps = "In the Proton Pass web app, open Settings ▸ Export. Choose CSV and export."
+        case .other:
+            steps = "In your password app, export your passwords as a CSV file. Rain reads files with web address, username and password columns, such as those from NordPass, RoboForm and KeePassXC."
         }
         var result = steps
         if Self.supportsTransferOS && PasswordManagerStatus.shared.isEnabled == true && PasswordManagerStatus.shared.isInstalled {

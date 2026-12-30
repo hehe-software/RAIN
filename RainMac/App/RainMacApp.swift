@@ -119,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSUserInterfaceValidat
         }
         NSWindow.allowsAutomaticWindowTabbing = false
         BrowserAppearanceSettings.shared.applyAppearance()
+        AppIconSettings.shared.start()
         #if RAIN_DIRECT
         updateController = UpdateController()
         #endif
@@ -793,7 +794,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSUserInterfaceValidat
     }
 
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        if item.action == #selector(showRainHelp(_:)) || item.action == #selector(showKeyboardShortcuts(_:)) { return true }
+        if item.action == #selector(showRainHelp(_:)) || item.action == #selector(showPrivacyPolicy(_:)) || item.action == #selector(showKeyboardShortcuts(_:)) { return true }
         // Stop works whatever else is suspended.
         if item.action == #selector(stopAllAgents(_:)) {
             return agentBridge.map { !$0.admitted.isEmpty || $0.asking != nil } ?? false
@@ -1511,12 +1512,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSUserInterfaceValidat
         menu.addItem(item("Hide Find Banner", #selector(BrowserWindowController.hideFindBanner(_:)), "f", [.command, .shift]))
         menu.addItem(findItem("Use Selection for Find", #selector(useSelectionForFind(_:)), "e", .command, "edit.useSelection"))
         menu.addItem(.separator())
-        let autofill = NSMenu(title: "AutoFill")
+        // Not named AutoFill: macOS adds its own AutoFill submenu to this menu, whose
+        // Passwords… opens Apple's panel, and two with one name hid it.
+        let autofill = NSMenu(title: "Rain Passwords")
         autofill.addItem(item("Passwords…", #selector(BrowserWindowController.autofillPasswords(_:)), "a", [.option, .command]))
         autofill.addItem(.separator())
         autofill.addItem(item("Save or Update Password…", #selector(BrowserWindowController.showPasswordPrompt(_:)), ""))
         autofill.addItem(item("Use Strong Password", #selector(BrowserWindowController.useStrongPassword(_:)), ""))
-        menu.addItem(menuItem("AutoFill", submenu: autofill))
+        menu.addItem(menuItem("Rain Passwords", submenu: autofill))
         menu.addItem(menuItem("Spelling and Grammar", submenu: spellingAndGrammarMenu()))
         menu.addItem(menuItem("Substitutions", submenu: substitutionsMenu()))
         menu.addItem(menuItem("Transformations", submenu: transformationsMenu()))
@@ -1693,6 +1696,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSUserInterfaceValidat
         let menu = NSMenu(title: "Help")
         menu.addItem(targetedItem("Rain Help", #selector(showRainHelp(_:)), ""))
         menu.addItem(targetedItem("Keyboard Shortcuts", #selector(showKeyboardShortcuts(_:)), "/"))
+        menu.addItem(.separator())
+        menu.addItem(targetedItem("Rain Privacy Policy", #selector(showPrivacyPolicy(_:)), ""))
         return menu
     }
 
@@ -1706,6 +1711,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSUserInterfaceValidat
 
     @objc func showRainHelp(_ sender: Any?) {
         NSWorkspace.shared.open(URL(string: "https://www.hehe.software/rain/")!)
+    }
+
+    @objc func showPrivacyPolicy(_ sender: Any?) {
+        NSWorkspace.shared.open(RainConfiguration.privacyPolicyURL)
     }
 
     @objc func clearHistory(_ sender: Any?) {

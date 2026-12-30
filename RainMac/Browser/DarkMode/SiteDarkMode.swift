@@ -49,6 +49,14 @@ final class SiteDarkMode {
         }
         changed(host: key, context: context)
     }
+    /// Website Dark Mode was set to Off: no site stays dark. Ends every site's On, in all
+    /// profiles and private windows; Off choices are kept. A site can be turned on again after.
+    func endOnChoices() {
+        overlays = overlays.mapValues { $0.filter { $0.value != .on } }
+        // The memory store only stands in until the library opens.
+        (store as? LibrarySiteDarkModeStore)?.removeOnChoices()
+        changed()
+    }
     func discardPrivateOverlay(for context: BrowsingContext) {
         overlays.removeValue(forKey: ObjectIdentifier(context)); revision &+= 1
     }

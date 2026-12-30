@@ -29,6 +29,15 @@ final class LibrarySiteDarkModeStore: SiteDarkModeStore, @unchecked Sendable {
             }
         } catch { FilterLog.log("browser-dark", "site rule read failed"); return false }
     }
+    /// Deletes every profile's On choices; Off choices stay.
+    func removeOnChoices() {
+        do {
+            try queue.write { db in
+                try db.execute(sql: "DELETE FROM browserSiteDarkMode WHERE mode = 'on'")
+                try enforcePermissions(queue.path, .writeFailed)
+            }
+        } catch { FilterLog.log("browser-dark", "site rule write failed") }
+    }
     func setChoice(_ choice: SiteDarkModeChoice, host: String, profileID: UUID) {
         do {
             try queue.write { db in

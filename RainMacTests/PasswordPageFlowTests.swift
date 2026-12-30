@@ -461,6 +461,11 @@ final class PasswordPageFlowTests: XCTestCase {
         let form = """
         <form onsubmit="event.preventDefault()"><input id="u" autocomplete="username"><input id="p" type="password"><button>Continue</button></form>
         """
+        let controlled = """
+        <script>const state = {};
+        addEventListener('input', e => { state[e.target.id] = e.target.value;
+          for (const i of document.querySelectorAll('input')) if (i.value !== (state[i.id] || '')) i.value = state[i.id] || ''; });</script>
+        """
         server.setRoutes(["/away": "<p>Another document</p>", "/login": form, "/signup": """
         <form onsubmit="event.preventDefault()"><input id="u"><input id="p" type="password" autocomplete="new-password"><input id="confirm" type="password" autocomplete="new-password"><button>Continue</button></form>
         """, "/frame": """
@@ -486,6 +491,26 @@ final class PasswordPageFlowTests: XCTestCase {
         <form onsubmit="event.preventDefault()"><input id="pw" type="password" autocomplete="current-password"><button>Sign in</button></form>
         <form onsubmit="event.preventDefault()"><input id="cvc" type="password" autocomplete="cc-csc"></form>
         <form onsubmit="event.preventDefault()"><input id="pin" type="password" inputmode="numeric" maxlength="6"></form>
+        """,
+        // Draws every field from its own state on each input event, as a React form does.
+        "/controlled": """
+        <form onsubmit="event.preventDefault()"><input id="u" type="email" autocomplete="username"><input id="p" type="password"><button>Continue</button></form>
+        \(controlled)
+        """, "/controlled-signup": """
+        <form onsubmit="event.preventDefault()"><input id="u" type="email"><input id="p" type="password" autocomplete="new-password"><input id="confirm" type="password" autocomplete="new-password"><button>Continue</button></form>
+        \(controlled)
+        """,
+        // A web host's checkout: the hidden sign-in for existing customers, the address, the new
+        // password and a security question all sit in one form.
+        "/checkout": """
+        <form onsubmit="event.preventDefault()"><div style="display:none"><input type="text" name="loginemail"><input id="signin" type="password" name="loginpassword"></div>
+        <input id="mail" type="email" name="email"><input id="zip" type="text" name="postcode"><br>
+        <input id="p" type="password" name="password"><div id="gap"></div><input id="confirm" type="password" name="password2"><br>
+        <select name="securityqid"><option>Please choose a security question</option></select>
+        <input id="answer" type="password" name="securityqans"><div style="height:1500px"></div><button id="order">Order</button></form>
+        """,
+        "/change": """
+        <form onsubmit="event.preventDefault()"><input id="old" type="password" name="old_password"><input id="p" type="password" name="password"><input id="confirm" type="password" name="password2"><button>Change</button></form>
         """,
         "/shadow": "<div id='host'></div><script>document.getElementById('host').attachShadow({mode:'open'}).innerHTML = `\(form)`;</script>"])
 
@@ -625,6 +650,27 @@ final class PasswordPageFlowTests: XCTestCase {
         let trapEmpty = try await view.evaluateJavaScript("document.getElementById('p').value === ''")
         XCTAssertTrue(trapEmpty as? Bool == true)
 
+        // One choice fills both fields of a page that redraws them from its own state on every
+        // input event, from either field.
+        for field in ["u", "p"] {
+            try await load("/controlled", in: view)
+            _ = try await view.evaluateJavaScript("document.getElementById('\(field)').focus()")
+            try await eventually { page.focus != nil }
+            await page.choose(login)
+            let both = try await view.evaluateJavaScript("[state.u, state.p, document.getElementById('u').value, document.getElementById('p').value].join()") as? String
+            XCTAssertEqual(both, "fixture-user,fixture-password,fixture-user,fixture-password", "chosen on \(field)")
+        }
+        // The page's own code runs between the two: a password field it hides, turns into text
+        // or moves out of the form once the username arrives gets nothing.
+        for trap in ["p.style.cssText = 'position:absolute;left:-10000px'", "p.type = 'text'", "document.body.append(p)"] {
+            try await load("/login", in: view)
+            _ = try await view.evaluateJavaScript("(() => { const u = document.getElementById('u'), p = document.getElementById('p'); u.addEventListener('input', () => { \(trap) }); u.focus(); return true; })()")
+            try await eventually { page.focus != nil }
+            await page.choose(login)
+            let trapped = try await view.evaluateJavaScript("document.getElementById('u').value + '|' + document.getElementById('p').value") as? String
+            XCTAssertEqual(trapped, "fixture-user|", trap)
+        }
+
         // Suspend authentication, then move focus before releasing it.
         try await load("/login", in: view)
         _ = try await view.evaluateJavaScript("document.getElementById('u').focus()")
@@ -731,6 +777,60 @@ final class PasswordPageFlowTests: XCTestCase {
         XCTAssertTrue(authenticated)
         let stored = try await store.password(for: generatedLogin.id)
         XCTAssertTrue(stored == generated)
+
+        // A strong password reaches both fields of a page that redraws them, too.
+        try await load("/controlled-signup", in: privateView)
+        _ = try await privateView.evaluateJavaScript("document.getElementById('p').focus()")
+        try await eventually { privatePage.generatedPreview != nil }
+        let redrawn = try XCTUnwrap(privatePage.generatedPreview)
+        await privatePage.useStrongPassword()
+        let confirmed = try await privateView.evaluateJavaScript("[document.getElementById('p').value, document.getElementById('confirm').value]") as? [String]
+        XCTAssertEqual(confirmed, [redrawn, redrawn])
+
+        // A checkout's strong password goes to the new password and its confirmation only, from
+        // either one, also when the confirmation is below the fold. The hidden sign-in password
+        // used to stop it, and the security answer would have got it too.
+        let values = "['signin','p','confirm','answer'].map(id => document.getElementById(id).value)"
+        for (field, setup) in [("confirm", ""), ("p", ""), ("p", "document.getElementById('gap').style.height = '900px';"),
+                               ("p", "document.getElementById('answer').name = 'x7';")] {
+            try await load("/checkout", in: privateView)
+            _ = try await privateView.evaluateJavaScript("\(setup) document.getElementById('\(field)').focus()")
+            try await eventually { privatePage.generatedPreview != nil }
+            let offered = try XCTUnwrap(privatePage.generatedPreview)
+            await privatePage.useStrongPassword()
+            let filled = try await privateView.evaluateJavaScript(values) as? [String]
+            XCTAssertEqual(filled, ["", offered, offered, ""], "\(field) \(setup)")
+            XCTAssertTrue(privatePage.hasGeneratedPassword)
+        }
+        // The password in use is left alone when it's changed.
+        try await load("/change", in: privateView)
+        _ = try await privateView.evaluateJavaScript("document.getElementById('p').focus()")
+        try await eventually { privatePage.generatedPreview != nil }
+        let changed = try XCTUnwrap(privatePage.generatedPreview)
+        await privatePage.useStrongPassword()
+        let changedFields = try await privateView.evaluateJavaScript("['old','p','confirm'].map(id => document.getElementById(id).value)") as? [String]
+        XCTAssertEqual(changedFields, ["", changed, changed])
+
+        // Sent after the answer is typed, with the password scrolled away: Rain keeps the strong
+        // password, not the answer, and with the email, not the postcode.
+        try await load("/checkout", in: view)
+        for (field, text) in [("mail", "checkout@example.com"), ("zip", "12345")] {
+            _ = try await view.evaluateJavaScript("document.getElementById('\(field)').focus()")
+            try await type(text, into: view)
+        }
+        _ = try await view.evaluateJavaScript("document.getElementById('p').focus()")
+        try await eventually { page.generatedPreview != nil }
+        let ordered = try XCTUnwrap(page.generatedPreview)
+        await page.useStrongPassword()
+        _ = try await view.evaluateJavaScript("document.getElementById('answer').focus()")
+        try await type("fixture-answer", into: view)
+        _ = try await view.evaluateJavaScript("document.getElementById('order').scrollIntoView()")
+        try await type("\r", into: view, keyCode: 36)
+        try await eventuallyAsync { (try? await store.logins(for: origin).contains { $0.username == "checkout@example.com" }) == true }
+        let orderedRows = try await store.logins(for: origin)
+        let orderedLogin = try XCTUnwrap(orderedRows.first { $0.username == "checkout@example.com" })
+        let kept = try await store.password(for: orderedLogin.id)
+        XCTAssertTrue(kept == ordered)
 
         // Generated plaintext belongs to this private iframe document only.
         try await load("/same", in: privateView)

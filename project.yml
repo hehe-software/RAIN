@@ -48,7 +48,12 @@ targets:
           - Info.plist
           - Info-Direct.plist
           - Browser/BundleLayout/**
+          - Resources/AppIcons/**
       - path: RainMac/Browser/BundleLayout/Browser
+        type: folder
+        buildPhase: resources
+      # Settings ▸ Appearance ▸ App icon: <id>-light.heic and <id>-dark.heic.
+      - path: RainMac/Resources/AppIcons
         type: folder
         buildPhase: resources
     settings: &rainMacSettings
@@ -63,7 +68,7 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: RainMac/Info.plist
         # Two looks, keyed on the bundle ID. The daily ID is Rain with
-        # the Sun Shower icon. Every other ID (the Debug test host, dev Release launches and
+        # the Daybreak icon. Every other ID (the Debug test host, dev Release launches and
         # Rain Dev, hehe.software.rain.dev) is "Rain Dev" with the Storm icon.
         # Entitlements are keyed on the bundle ID too (as a setting name, so "." and "-" both
         # read as "_"; the scripts pass fixed IDs). Only the daily ID gets the

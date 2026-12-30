@@ -84,18 +84,41 @@
       return true;
     } catch (_) { return false; }
   }
+  // Among several password fields, one that isn't the account's password: the answer to a
+  // security question, a card or one-time code. Told by its token or name, or by the question's
+  // menu right before it, which works in any language.
+  const answerName = /answer|security.?q|secret.?q/i;
+  function otherSecret(e, fields) {
+    if (tokens(e).some(t => t === 'one-time-code' || t.startsWith('cc-'))) return true;
+    if (tokens(e).some(t => t === 'new-password' || t === 'current-password')) return false;
+    if ([e.name, e.id].some(text => answerName.test(text) || codeName(text))) return true;
+    const earlier = fields.slice(0, fields.indexOf(e)).reverse().find(f => f.type === 'password' && rendered(f));
+    const scope = e.form || e.getRootNode();
+    return !!earlier && [...scope.querySelectorAll('select')].some(menu => menu.form === e.form && rendered(menu) &&
+      earlier.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING &&
+      menu.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+  // The password in use, on a form that changes it: a new one never goes there.
+  const currentPassword = e => tokens(e).includes('current-password') ||
+    [e.name, e.id].some(text => nameParts(text).some(part => ['old', 'current', 'existing'].includes(part)));
   function group(field, forSubmit = false) {
     if (!(field instanceof HTMLInputElement)) return null;
     const scope = field.form || field.getRootNode();
     const fields = [...scope.querySelectorAll('input')].filter(e => e.form === field.form);
-    const passwords = fields.filter(e => e.type === 'password');
+    const all = fields.filter(e => e.type === 'password');
+    // Only the passwords laid out on the page, and none that is another secret: a checkout keeps
+    // its hidden sign-in form, and asks a security question whose answer is typed as a password,
+    // in the same form as the new password. A form with none laid out keeps them all, as before.
+    const shown = all.filter(e => e === field || rendered(e));
+    const passwords = all.length < 2 ? all
+      : (shown.some(rendered) ? shown : all).filter(e => !otherSecret(e, fields));
     if (!passwords.length) return null;
     const password = (forSubmit && passwords.find(e => e.autocomplete === 'new-password')) || (passwords.includes(field) ? field : passwords[0]);
     const username = fields.slice(0, fields.indexOf(password)).reverse()
       .find(e => e.type === 'text' || e.type === 'email');
     if (!username && !passwords.some(e => e.autocomplete === 'new-password') && passwords.length < 2) return null;
     if (field !== username && !passwords.includes(field)) return null;
-    return {username, password, passwords, isNew: password.autocomplete === 'new-password' || (passwords.length > 1 && password.autocomplete !== 'current-password')};
+    return {username, password, passwords, isNew: password.autocomplete === 'new-password' || (passwords.length > 1 && !currentPassword(password))};
   }
   // Sign-ins that ask for the email first: the email step has no password field, and the
   // password step hides the email or has none. Focus, fill and locate use this; saving keeps
@@ -112,8 +135,8 @@
   // Not a sign-in password: new passwords, one-time and card codes, PINs. Names are read by
   // whole parts ("verificationCode", "otp_code"), so a "passcode" field stays a password.
   const codeParts = new Set(['otp', 'pin', 'code', 'cvv', 'cvc', 'csc', 'token', '2fa', 'mfa']);
-  const codeName = text => String(text || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
-    .split(/[^a-z0-9]+/).some(part => codeParts.has(part));
+  const nameParts = text => String(text || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
+  const codeName = text => nameParts(text).some(part => codeParts.has(part));
   const signInPassword = e => e.type === 'password' &&
     !tokens(e).some(t => t === 'new-password' || t === 'one-time-code' || t.startsWith('cc-')) &&
     e.inputMode !== 'numeric' && !(e.maxLength > 0 && e.maxLength <= 8) &&
@@ -309,11 +332,19 @@
     // A password step is saved only once its sign-in went through (`sendPassword`).
     if (step(field) === 'password') return;
     const g = group(field, true);
-    if (!g || !g.password.value || !visible(g.password)) return;
-    watched.add(g.password);
+    if (!g || !g.password.value) return;
     const generatedMatch = !!generated && generated.form === form && generated.fields.includes(g.password) &&
       generated.fields.every(p => p.isConnected && p.form === form && p.value === generated.password);
-    post({event:'submit', username:g.username?.value || '', password:g.password.value,
+    // A long sign-up form has scrolled Rain's own password out of view by the time it's sent.
+    // Nobody has seen that password, so it is kept all the same.
+    if (!visible(g.password) && !(generatedMatch && rendered(g.password))) return;
+    watched.add(g.password);
+    // A sign-up often asks for an address between the email and the password: the nearest field
+    // marked as a username or email goes with the password, not the postcode.
+    const before = g.isNew ? inputs(form || field.getRootNode()).filter(e => e.form === form &&
+      g.password.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING) : [];
+    const username = before.reverse().find(e => textLike(e) && marked(e) && rendered(e) && e.value) || g.username;
+    post({event:'submit', username:username?.value || '', password:g.password.value,
       isNew:g.isNew, generatedMatch});
   }
   document.addEventListener('focusin', e => focus(eventTarget(e)), true);
@@ -419,34 +450,44 @@
         field.dispatchEvent(new Event('change', {bubbles:true}));
         return true;
       }
-      const g = group(target.field); if(!g || (generate && !g.isNew)) return false;
-      const form = target.field.form;
+      // Held here: the page's own callbacks run below, and one that moves focus replaces `target`.
+      const anchor = target.field, form = anchor.form;
+      const g = group(anchor); if(!g || (generate && !g.isNew)) return false;
       const valid = (field, passwordField) => field?.isConnected && field.form === form &&
         (!passwordField || field.type === 'password') && visible(field) && fillAllowed(field);
       const newFields = g.passwords.filter(p => p.autocomplete === 'new-password');
-      const destinations = generate ? (newFields.length ? newFields : g.passwords) : [g.password];
-      const written = [];
-      const canFillPassword = (!g.username || valid(g.username, false)) && destinations.every(p => valid(p, true));
+      const destinations = generate ? (newFields.length ? newFields : g.passwords.filter(p => !currentPassword(p))) : [g.password];
+      // A confirmation below the fold is scrolled into view, and then has to pass like any field.
+      const ready = p => {
+        if (generate && p.isConnected && rendered(p) && !visible(p)) p.scrollIntoView({block:'nearest', behavior:'instant'});
+        return valid(p, true);
+      };
+      // A strong password writes no username, so only the fields it goes to can refuse it.
+      const canFillPassword = (generate || !g.username || valid(g.username, false)) &&
+        destinations.length > 0 && destinations.every(ready);
+      // Each field is written and announced before the next one. A page that draws its fields
+      // from its own state (React) puts every other field back to that state on each input
+      // event: with all the fields written first, the password's event wiped the username.
+      const write = (field, value) => {
+        setter.call(field, value); edited.add(field);
+        field.dispatchEvent(new Event('input', {bubbles:true}));
+        field.dispatchEvent(new Event('change', {bubbles:true}));
+      };
+      if (!generate && g.username && valid(g.username, false)) write(g.username, username);
       if (canFillPassword) {
         for (const p of destinations) {
-          if (!valid(p, true)) return false;
-          setter.call(p, password); watched.add(p); edited.add(p); written.push(p);
+          // Page callbacks have run since the checks above, so every password is checked again
+          // right before it's written: a field hidden, moved or swapped by one gets nothing.
+          if (!group(anchor)?.passwords.includes(p) || !ready(p)) return false;
+          watched.add(p); hadFilled = true;
+          post({event:'sensitive'});
+          write(p, password);
         }
-        hadFilled = true;
-        post({event:'sensitive'});
         if (generate) {
           generated = {form, fields:destinations.slice(), password};
           clearTimeout(generatedTimer);
           generatedTimer = setTimeout(() => { generated = null; }, 600000);
         }
-      }
-      if (!generate && g.username && valid(g.username, false)) {
-        setter.call(g.username, username); edited.add(g.username); written.push(g.username);
-      }
-      // Page callbacks run only after all validated native setter writes have finished.
-      for (const field of written) {
-        field.dispatchEvent(new Event('input', {bubbles:true}));
-        field.dispatchEvent(new Event('change', {bubbles:true}));
       }
       if (!canFillPassword) return false;
       return true;
